@@ -3,6 +3,15 @@
 Projeto de Automação IoT da disciplina de Internet das Coisas da Católica SC,
 voltado à telemetria de Sim Racing com Logitech G29.
 
+## Configurador e perfis de teste
+
+Abra [G29 Dash](Docs/Mockup/index.html) no navegador para montar perfis,
+escolher um layout, testar as ações do volante e simular uma sessão.
+O [guia do configurador](Docs/Mockup/README.md) explica como exportar as
+escolhas para o ambiente opcional `perfis_teste` de F1 25 (F1 moderna e F2).
+As integrações com outros jogos e a instalação pela interface são simulações.
+O ambiente padrão continua sendo `telemetria_f1`.
+
 ## Funcionamento previsto
 
 O F1 25 no PS5 enviará telemetria UDP pela rede local ao ESP32. O dispositivo
@@ -66,13 +75,17 @@ resistor de 220 Ω ou 300 Ω em série para limitar a corrente nesse caminho.
 
 ## Estado do software
 
-Há três ambientes PlatformIO, configurados para ESP32 e porta COM3:
+Há quatro ambientes PlatformIO, configurados para ESP32 e porta COM3:
 
 - `telemetria_f1` (padrão): implementa o dashboard de marcha central, com
   velocidade, RPM colorido, DRS, intervalos, energia, modo do ERS e tempos.
   Recebe UDP 2025 na porta 20777; valida os pacotes e descarta dados antigos.
   Um buffer de texto e atualizações das regiões alteradas evitam o apagamento
   visível. Intervalos alvo: 33 ms para campos principais e 100 ms para auxiliares.
+- `perfis_teste` usa as associações em `include/perfis_teste.exemplo.h` ou
+  no cabeçalho local exportado. O catálogo está em
+  [categorias](include/telas/categorias) e os desenhos compartilhados
+  ficam em [layouts](include/telas/layouts).
 - `diagnostico_tft`: `src/diagnostico_tft.cpp` executa o teste de cores,
   orientação, texto e leitura do controlador, já validado manualmente.
 - `testes_dashboard`: executa 58 verificações no ESP32, em aplicação separada.

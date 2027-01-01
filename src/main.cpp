@@ -8,6 +8,10 @@
 #include "dashboard_f1.h"
 #include "telas/principal_f1_2025.h"
 #include "telas/temperaturas_f1_2025.h"
+#ifdef G29_PERFIS_TESTE
+#include "telas/layouts/teste.h"
+InterfaceDashboard::PainelTeste painelTeste;
+#endif
 #include "sensor_luminosidade.h"
 #include "integracao_adafruit.h"
 #include "indicadores_painel.h"
@@ -91,6 +95,16 @@ size_t etapaTesteLeds(uint32_t agora) {
          Indicadores::QUANTIDADE_CANAIS;
 }
 
+bool aceitaPerfil(uint8_t formula) {
+#ifdef G29_PERFIS_TESTE
+  if (!demonstracao.ativa()) {
+    const auto *perfil = painelTeste.selecao.atual();
+    return perfil && perfil->formula == formula;
+  }
+#endif
+  return PerfisDashboard::compativel(selecaoTela.atual(), F1::FORMATO, formula);
+}
+
 void atualizarIndicadores(uint32_t agora) {
   Indicadores::Estado novoEstado{};
   if (Configuracao::TESTE_LEDS_SEQUENCIAL) {
@@ -99,7 +113,7 @@ void atualizarIndicadores(uint32_t agora) {
     const auto &telemetria = demonstracao.ativa() ? demonstracao.dados() : dados;
     const bool permitirDados = demonstracao.ativa() || (WiFi.status() == WL_CONNECTED && udpAtivo);
     if (permitirDados && !telemetria.pausado(agora) && telemetria.sessaoRecente(agora) &&
-        PerfisDashboard::compativel(selecaoTela.atual(), F1::FORMATO, telemetria.formula)) {
+        aceitaPerfil(telemetria.formula)) {
       const bool carroValido = telemetria.carroRecente(agora);
       const bool estadoValido = telemetria.energiaRecente(agora);
       novoEstado = Indicadores::calcularEstado(
@@ -273,6 +287,12 @@ void receberTelemetria(uint32_t agora) {
       continue;
     }
     if (lidos >= 2) formatoRecebido = F1::ler16(pacoteRecebido);
+#ifdef G29_PERFIS_TESTE
+    if (lidos < 3 || pacoteRecebido[2] != 25) {
+      ++pacotesDescartados;
+      continue;
+    }
+#endif
     const auto resultado = dados.processar(pacoteRecebido, lidos, agora);
     if (resultado == DashboardF1::Resultado::Ignorado) continue;
     if (resultado == DashboardF1::Resultado::ForaDeOrdem) {
@@ -294,11 +314,15 @@ void receberTelemetria(uint32_t agora) {
       if (relatoriosAutomaticos)
         Serial.println("DEMO encerrada: telemetria real recebida. Retomando a pagina anterior.");
     }
+#ifdef G29_PERFIS_TESTE
+    if (painelTeste.receber(pacoteRecebido, dados, agora)) redesenharPagina = true;
+#else
     if (dados.consumirAcaoUdp1()) {
       selecaoTela.proxima();
       redesenharPagina = true;
       Serial.printf("Acao UDP 1: tela %s.\n", selecaoTela.atual().nome);
     }
+#endif
   }
 }
 
@@ -332,7 +356,7 @@ void atualizarTela(uint32_t agora) {
   const bool conectado = WiFi.status() == WL_CONNECTED;
   const auto &telemetria = demonstracao.ativa() ? demonstracao.dados() : dados;
   const bool perfilCompativel = telemetria.sessaoRecente(agora) &&
-      PerfisDashboard::compativel(selecaoTela.atual(), F1::FORMATO, telemetria.formula);
+      aceitaPerfil(telemetria.formula);
   InterfaceDashboard::InformacoesConexao conexao;
   conexao.jogoConectado = conectado && udpAtivo && dados.carroRecente(agora);
   if (demonstracao.ativa()) conexao.etapaDemo = DemonstracaoDashboard::nomeEtapa(demonstracao.etapa());
@@ -346,14 +370,23 @@ void atualizarTela(uint32_t agora) {
   } else conexao.destino = conectado ? String("WiFi conectado | verificando IP do painel") :
                                       String("ESP32 e jogo na mesma rede | WiFi 2.4 GHz");
   const bool permitirDados = perfilCompativel && (demonstracao.ativa() || (conectado && udpAtivo));
-  const bool temperaturas = selecaoTela.atual().pagina == PerfisDashboard::Pagina::Temperaturas;
-  if (redesenharPagina) {
-    if (temperaturas) painelTemperaturas.iniciar();
-    else painel.iniciar();
+#ifdef G29_PERFIS_TESTE
+  if (!demonstracao.ativa()) {
+    painelTeste.desenhar(tela, camposTela, painel, painelTemperaturas, telemetria,
+                         agora, permitirDados, conexao, redesenharPagina);
     redesenharPagina = false;
+  } else
+#endif
+  {
+    const bool temperaturas = selecaoTela.atual().pagina == PerfisDashboard::Pagina::Temperaturas;
+    if (redesenharPagina) {
+      if (temperaturas) painelTemperaturas.iniciar();
+      else painel.iniciar();
+      redesenharPagina = false;
+    }
+    if (temperaturas) painelTemperaturas.atualizar(telemetria, agora, permitirDados, &conexao);
+    else painel.atualizar(telemetria, agora, permitirDados, &conexao);
   }
-  if (temperaturas) painelTemperaturas.atualizar(telemetria, agora, permitirDados, &conexao);
-  else painel.atualizar(telemetria, agora, permitirDados, &conexao);
   const uint32_t tempo = micros() - inicio;
   if (tempo > maiorTempoDesenhoUs) maiorTempoDesenhoUs = tempo;
 }
@@ -379,7 +412,11 @@ void relatarDados(uint32_t agora) {
                 static_cast<unsigned long>(Configuracao::INTERVALO_TELA),
                 static_cast<unsigned long>(maiorTempoDesenhoUs), ESP.getFreeHeap());
   maiorTempoDesenhoUs = 0;
+#ifdef G29_PERFIS_TESTE
+  Serial.println("Perfis de teste | atalhos UDP 1 a 12 conforme tabela local");
+#else
   Serial.printf("Pagina: %s | Acao UDP 1 alterna as telas.\n", selecaoTela.atual().nome);
+#endif
   Serial.printf("Luz: DO=%u | ambiente=%s | brilho PWM=%u%% | PWM=%s\n",
                 digitalRead(ConfiguracaoLuminosidade::PINO_SENSOR),
                 !sensorLuz.valido() ? "estabilizando" : sensorLuz.escuro() ? "escuro" : "claro",
@@ -501,7 +538,11 @@ void setup() {
   WiFi.setAutoReconnect(false);
   WiFi.setSleep(false);
   Serial.printf("\n=== %s ===\n", selecaoTela.atual().nome);
+#ifdef G29_PERFIS_TESTE
+  Serial.println("Deteccao F1 25: F1 moderna e F2. Selecao pela tabela de perfis.");
+#else
   Serial.println("Acao UDP 1: alternar Principal / Pneus e freios. Um toque, uma troca.");
+#endif
   Serial.println("UDP 20777, formato 2025. Comandos: i = informacoes; r = reconectar; t = testar TFT a 1 MHz; d = ler LCD; v = relatorios continuos.");
   Serial.println("Monitor: relatorios continuos desativados. Digite t para testar a tela ou i para consultar os dados.");
   Serial.println("Bateria TFT: b = executar todos os testes; x = cancelar durante a bateria.");

@@ -88,7 +88,7 @@ class Telemetria {
     std::memset(nomes, 0, sizeof(nomes));
     std::memset(controladoIa, 0, sizeof(controladoIa));
     quantidadeParticipantes = 0;
-    estadoBotoes = 0; acaoUdp1Pendente = false;
+    estadoBotoes = 0; acoesPendentes = 0;
     haQuadroBotoes = false; quadroBotoes = 0;
     limitarHistorico = false; inicioHistorico = 0;
     referenciaDelta.reiniciar();
@@ -100,11 +100,12 @@ class Telemetria {
   bool pilotoIa(uint8_t indice) const {
     return indice < quantidadeParticipantes && controladoIa[indice];
   }
-  bool consumirAcaoUdp1() {
-    const bool pendente = acaoUdp1Pendente;
-    acaoUdp1Pendente = false;
-    return pendente;
+  uint16_t consumirAcoesUdp() {
+    const auto resultado = acoesPendentes;
+    acoesPendentes = 0;
+    return resultado;
   }
+  bool consumirAcaoUdp1() { return (consumirAcoesUdp() & 1U) != 0; }
 
   bool carroRecente(uint32_t agora) const {
     return haCarro && agora - ultimoCarro < VALIDADE_DADOS;
@@ -238,8 +239,8 @@ class Telemetria {
       case 3:
         if (botoes) {
           const uint32_t novoEstado = F1::ler32(pacote + 33);
-          if ((novoEstado & BOTAO_ACAO_UDP_1) && !(estadoBotoes & BOTAO_ACAO_UDP_1))
-            acaoUdp1Pendente = true;
+          // Bits 20 a 31: somente a borda de subida das doze ações UDP.
+          acoesPendentes |= static_cast<uint16_t>((novoEstado & ~estadoBotoes) >> 20);
           estadoBotoes = novoEstado;
           break;
         }
@@ -310,7 +311,8 @@ class Telemetria {
   bool controladoIa[F1::QUANTIDADE_CARROS]{};
   uint8_t quantidadeParticipantes = 0;
   uint32_t estadoBotoes = 0, quadroBotoes = 0;
-  bool acaoUdp1Pendente = false, haQuadroBotoes = false;
+  uint16_t acoesPendentes = 0;
+  bool haQuadroBotoes = false;
   DeltaUltimaVolta referenciaDelta;
 
   uint32_t melhorRecente(uint8_t indice, uint32_t agora) const {

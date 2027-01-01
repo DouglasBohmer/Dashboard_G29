@@ -1,0 +1,9 @@
+{
+  "categoria": "f2",
+  "layout": "sprint",
+  "modelos": [
+    "principal",
+    "temperaturas"
+  ],
+  "ambiente": "perfis_teste"
+}

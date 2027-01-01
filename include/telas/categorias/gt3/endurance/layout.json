@@ -1,0 +1,9 @@
+{
+  "categoria": "gt3",
+  "layout": "endurance",
+  "modelos": [
+    "principal",
+    "temperaturas"
+  ],
+  "ambiente": "simulacao"
+}

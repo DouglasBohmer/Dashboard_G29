@@ -8,6 +8,7 @@ namespace InterfaceDashboard {
 struct InformacoesConexao {
   const char *etapaDemo = nullptr;
   bool jogoConectado = false;
+  bool formula2 = false;
   String wifi;
   String destino;
 };
@@ -19,7 +20,8 @@ inline void desenharRodapeConexao(CamposBufferizados &campos,
   const auto estilo = estiloErs(energiaValida, modo);
   String estado = info.etapaDemo ? String("DEMO ") + info.etapaDemo :
                                  String(info.jogoConectado ? "REAL" : "AGUARDANDO JOGO");
-  estado += String(" | ERS: ") + (energiaValida ? nomeModo(modo) : "--");
+  if (info.formula2) estado += " | FORMULA 2";
+  else estado += String(" | ERS: ") + (energiaValida ? nomeModo(modo) : "--");
   campos.campo(18, 0, 216, 320, 8, estado, estilo.texto, estilo.fundo);
   // Um SSID tem no maximo 32 bytes; a linha inteira cabe em 320 pixels.
   campos.campo(19, 0, 224, 320, 8, info.wifi, ILI9341_WHITE);

@@ -1,0 +1,9 @@
+{
+  "categoria": "hypercar",
+  "layout": "sprint",
+  "modelos": [
+    "principal",
+    "temperaturas"
+  ],
+  "ambiente": "simulacao"
+}
