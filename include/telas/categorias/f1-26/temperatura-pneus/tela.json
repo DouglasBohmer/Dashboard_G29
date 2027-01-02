@@ -1,0 +1,8 @@
+{
+  "nome": "Temperatura dos pneus",
+  "layouts": [
+    "classico",
+    "sprint",
+    "endurance"
+  ]
+}

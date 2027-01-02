@@ -1,9 +1,0 @@
-{
-  "categoria": "gt3",
-  "layout": "sprint",
-  "modelos": [
-    "principal",
-    "temperaturas"
-  ],
-  "ambiente": "simulacao"
-}

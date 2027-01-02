@@ -1,0 +1,8 @@
+{
+  "nome": "Classificação da corrida",
+  "layouts": [
+    "classico",
+    "sprint",
+    "endurance"
+  ]
+}

@@ -1,7 +1,10 @@
 #pragma once
 #include "sprint/layout.h"
 #include "endurance/layout.h"
-#if __has_include("perfis_teste.local.h")
+#include "estrategia.h"
+#ifdef G29_WEB
+#include "pacote_g29.h"
+#elif __has_include("perfis_teste.local.h")
 #include "perfis_teste.local.h"
 #else
 #include "perfis_teste.exemplo.h"
@@ -13,7 +16,7 @@ class PainelTeste {
   PerfisTeste::Seletor<PerfisTeste::ITENS.size()> selecao{PerfisTeste::ITENS};
   bool receber(const uint8_t *pacote, DashboardF1::Telemetria &dados, uint32_t agora) {
     const bool recente = dados.sessaoRecente(agora);
-    const bool mudou = selecao.detectar(F1::FORMATO, pacote[2], F1::ler64(pacote+7),
+    const bool mudou = selecao.detectar(F1::ler16(pacote), pacote[2], F1::ler64(pacote+7),
                                         recente ? dados.formula : 255);
     const uint16_t eventos = dados.consumirAcoesUdp();
     const bool trocou = selecao.botoes(eventos, PerfisTeste::ATALHOS);
@@ -45,6 +48,11 @@ class PainelTeste {
     }
     const bool pneus = perfil->modelo == Modelo::Pneus;
     info.formula2 = perfil->formula == 2;
+    if (perfil->modelo==Modelo::Estado || perfil->modelo==Modelo::Ordem) {
+      estrategia({campos,dados,dados.carroRecente(agora),dados.voltaRecente(agora)},agora,*perfil);
+      desenharRodapeConexao(campos,false,0,agora,info);
+      return;
+    }
     if (perfil->layout == Layout::Classico) {
       if (pneus) {
         if (iniciar) temperaturas.iniciar();

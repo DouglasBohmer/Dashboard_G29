@@ -1,9 +1,0 @@
-{
-  "categoria": "hypercar",
-  "layout": "classico",
-  "modelos": [
-    "principal",
-    "temperaturas"
-  ],
-  "ambiente": "simulacao"
-}

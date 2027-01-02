@@ -1,9 +1,0 @@
-{
-  "categoria": "lmp2",
-  "layout": "endurance",
-  "modelos": [
-    "principal",
-    "temperaturas"
-  ],
-  "ambiente": "simulacao"
-}

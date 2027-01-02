@@ -1,9 +1,0 @@
-{
-  "categoria": "f2",
-  "layout": "endurance",
-  "modelos": [
-    "principal",
-    "temperaturas"
-  ],
-  "ambiente": "perfis_teste"
-}

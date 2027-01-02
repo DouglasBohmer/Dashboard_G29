@@ -107,8 +107,8 @@ class PrincipalF12025 {
       const int bateria = perfilF1 ? DashboardF1::percentual(dados.energia.armazenada, CAPACIDADE_BATERIA_J) : -1;
       const int gasto = perfilF1 ? DashboardF1::percentual(dados.energia.aplicadaNaVolta, LIMITE_ENERGIA_VOLTA_J) : -1;
       const int saldo = gasto < 0 ? -1 : 100 - gasto;
-      if (permitirDados && dados.formula == 2) {
-        campo(8, 3, 193, 154, 20, "FORMULA 2", ILI9341_CYAN);
+      if (permitirDados && (dados.formula == 2 || dados.formula == 13)) {
+        campo(8, 3, 193, 154, 20, dados.formula == 2 ? "FORMULA 2" : "F1 26", ILI9341_CYAN);
         campo(9, 163, 193, 154, 20, carroValido ? String(carro.rpm) + " RPM" : "--");
       } else {
         campo(8, 3, 193, 154, 12, "VOLTA " + (saldo >= 0 ? String(saldo) + "%" : "--"),

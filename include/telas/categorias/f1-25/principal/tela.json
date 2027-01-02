@@ -1,0 +1,8 @@
+{
+  "nome": "Principal",
+  "layouts": [
+    "classico",
+    "sprint",
+    "endurance"
+  ]
+}

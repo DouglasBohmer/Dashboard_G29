@@ -3,14 +3,12 @@
 Projeto de Automação IoT da disciplina de Internet das Coisas da Católica SC,
 voltado à telemetria de Sim Racing com Logitech G29.
 
-## Configurador e perfis de teste
+## Configurador do display
 
-Abra [G29 Dash](Docs/Mockup/index.html) no navegador para montar perfis,
-escolher um layout, testar as ações do volante e simular uma sessão.
-O [guia do configurador](Docs/Mockup/README.md) explica como exportar as
-escolhas para o ambiente opcional `perfis_teste` de F1 25 (F1 moderna e F2).
-As integrações com outros jogos e a instalação pela interface são simulações.
-O ambiente padrão continua sendo `telemetria_f1`.
+O [G29 Dash](Docs/Configurador/README.md) monta perfis para F1 25, F1 26 e F2.
+Cada perfil começa com uma página e permite combinar telas de corrida, pneus,
+status do carro e classificação em qualquer ordem. Ações do volante alternam
+páginas ou perfis compatíveis com a categoria recebida por UDP.
 
 ## Funcionamento previsto
 
@@ -75,7 +73,10 @@ resistor de 220 Ω ou 300 Ω em série para limitar a corrente nesse caminho.
 
 ## Estado do software
 
-Há quatro ambientes PlatformIO, configurados para ESP32 e porta COM3:
+Há cinco ambientes PlatformIO para ESP32. A porta padrão da CLI é COM3.
+
+- `g29` gera o firmware do configurador. Siga o [guia de instalação](Docs/Configurador/README.md)
+  para incluir redes, perfis e atalhos na primeira gravação por USB.
 
 - `telemetria_f1` (padrão): implementa o dashboard de marcha central, com
   velocidade, RPM colorido, DRS, intervalos, energia, modo do ERS e tempos.
@@ -83,7 +84,7 @@ Há quatro ambientes PlatformIO, configurados para ESP32 e porta COM3:
   Um buffer de texto e atualizações das regiões alteradas evitam o apagamento
   visível. Intervalos alvo: 33 ms para campos principais e 100 ms para auxiliares.
 - `perfis_teste` usa as associações em `include/perfis_teste.exemplo.h` ou
-  no cabeçalho local exportado. O catálogo está em
+  em um cabeçalho local definido manualmente. O catálogo está em
   [categorias](include/telas/categorias) e os desenhos compartilhados
   ficam em [layouts](include/telas/layouts).
 - `diagnostico_tft`: `src/diagnostico_tft.cpp` executa o teste de cores,

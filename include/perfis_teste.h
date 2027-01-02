@@ -6,13 +6,14 @@
 // As categorias aceitas neste ambiente seguem m_formula do F1 25.
 // O ambiente normal telemetria_f1 mantém seu seletor de duas telas.
 namespace PerfisTeste {
-enum class Layout { Classico, Sprint, Endurance };
-enum class Modelo { Corrida, Pneus };
-enum class Acao { Nenhuma, Proximo, Anterior, Inicio, Corrida, Pneus };
+enum class Layout : uint8_t { Classico, Sprint, Endurance };
+enum class Modelo : uint8_t { Corrida, Pneus, Estado, Ordem };
+enum class Acao : uint8_t { Nenhuma, Proximo, Anterior, Inicio, Corrida, Pneus, ProximaPagina, PaginaAnterior, Estado, Ordem };
 struct Perfil {
   uint8_t formula;
   Modelo modelo;
   Layout layout;
+  uint16_t grupo = 0; // Zero preserva a navegação das tabelas antigas.
 };
 
 // Um seletor por receptor. A ordem da tabela define a prioridade e a volta
@@ -21,20 +22,23 @@ template <size_t N>
 class Seletor {
  public:
   explicit constexpr Seletor(const std::array<Perfil, N> &itens) : lista(itens) {}
-  constexpr const Perfil *atual() const { return pos < N ? &lista[pos] : nullptr; }
+  void configurar(size_t n) { total = n <= N ? n : 0; pos = total; }
+  constexpr const Perfil *atual() const { return pos < total ? &lista[pos] : nullptr; }
   constexpr size_t indice() const { return pos; }
 
   constexpr bool detectar(uint16_t formato, uint8_t ano, uint64_t sessao, uint8_t categoria) {
-    if (formato != 2025 || ano != 25 || (categoria != 0 && categoria != 2)) {
-      const bool anterior = pos != N;
-      pos = N;
+    const bool pack = formato == 2026 && (ano == 26 || ano == 25);
+    if ((!pack && (formato != 2025 || ano != 25)) ||
+        (categoria != 0 && categoria != 2 && !(pack && categoria == 13))) {
+      const bool anterior = pos != total;
+      pos = total;
       return anterior;
     }
     if (atual() && uid == sessao && atual()->formula == categoria) return false;
     const size_t anterior = pos;
     uid = sessao;
-    pos = N;
-    for (size_t i = 0; i < N; ++i) {
+    pos = total;
+    for (size_t i = 0; i < total; ++i) {
       if (lista[i].formula == categoria) { pos = i; break; }
     }
     return anterior != pos;
@@ -43,12 +47,22 @@ class Seletor {
   constexpr bool executar(Acao acao) {
     if (!atual() || acao == Acao::Nenhuma) return false;
     const size_t inicio = pos;
-    for (size_t n = 0; n < N; ++n) {
-      const size_t i = acao == Acao::Proximo ? (inicio + 1 + n) % N :
-                       acao == Acao::Anterior ? (inicio + N - 1 - n) % N : n;
+    const auto grupo = lista[inicio].grupo;
+    const bool pagina = acao == Acao::ProximaPagina || acao == Acao::PaginaAnterior;
+    const bool perfil = acao == Acao::Proximo || acao == Acao::Anterior;
+    const bool voltar = acao == Acao::Anterior || acao == Acao::PaginaAnterior;
+    for (size_t n = 0; n < total; ++n) {
+      size_t i = voltar ? (inicio + total - 1 - n) % total :
+                 (perfil || pagina) ? (inicio + 1 + n) % total : n;
       if (lista[i].formula != lista[inicio].formula) continue;
-      if (acao == Acao::Corrida && lista[i].modelo != Modelo::Corrida) continue;
-      if (acao == Acao::Pneus && lista[i].modelo != Modelo::Pneus) continue;
+      if (grupo && perfil && lista[i].grupo == grupo) continue;
+      if (grupo && !perfil && acao != Acao::Inicio && lista[i].grupo != grupo) continue;
+      if ((acao == Acao::Corrida && lista[i].modelo != Modelo::Corrida) ||
+          (acao == Acao::Pneus && lista[i].modelo != Modelo::Pneus) ||
+          (acao == Acao::Estado && lista[i].modelo != Modelo::Estado) ||
+          (acao == Acao::Ordem && lista[i].modelo != Modelo::Ordem)) continue;
+      if (grupo && perfil)
+        while (i && lista[i-1].grupo == lista[i].grupo && lista[i-1].formula == lista[i].formula) --i;
       pos = i;
       break;
     }
@@ -64,7 +78,7 @@ class Seletor {
 
  private:
   const std::array<Perfil, N> &lista;
-  size_t pos = N;
+  size_t total = N, pos = N;
   uint64_t uid = 0;
 };
 }  // namespace PerfisTeste

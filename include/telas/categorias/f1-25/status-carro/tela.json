@@ -1,0 +1,8 @@
+{
+  "nome": "Status do carro",
+  "layouts": [
+    "classico",
+    "sprint",
+    "endurance"
+  ]
+}

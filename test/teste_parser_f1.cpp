@@ -44,7 +44,10 @@ constexpr auto re = criarPacote(0, 255);
 constexpr auto neutro = criarPacote(0, 0);
 constexpr auto indiceInvalido = criarPacote(22);
 constexpr auto marchaInvalida = criarPacote(0, 9);
-constexpr auto formatoErrado = alterar(primeiro, 0, 0xEA);
+constexpr auto formatoErrado = alterar(primeiro, 0, 0xE8); // 2024
+constexpr auto packTruncado = alterar(primeiro, 0, 0xEA); // 2026 com tamanho de 2025
+static_assert(F1::interpretar(packTruncado.data(), packTruncado.size()).resultado ==
+              F1::Resultado::TamanhoInvalido);
 constexpr auto versaoErrada = alterar(primeiro, 5, 2);
 constexpr auto outroTipo = alterar(primeiro, 6, 0);
 constexpr auto tipoInvalido = alterar(primeiro, 6, 16);

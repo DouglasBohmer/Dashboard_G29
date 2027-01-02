@@ -27,7 +27,7 @@ inline void desenharRodapeConexao(CamposBufferizados &campos,
   campos.campo(19, 0, 224, 320, 8, info.wifi, ILI9341_WHITE);
   const bool mostrarCaminho = (agora / 4000) % 2 != 0;
   campos.campo(20, 0, 232, 320, 8,
-               mostrarCaminho ? String("F1 25 > Configuracoes > Telemetria (2025)") : info.destino,
+               mostrarCaminho ? String("F1 25 > Configuracoes > Telemetria") : info.destino,
                ILI9341_CYAN);
 }
 }  // namespace InterfaceDashboard

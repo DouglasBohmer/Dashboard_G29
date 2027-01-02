@@ -1,9 +1,0 @@
-{
-  "categoria": "gt4",
-  "layout": "sprint",
-  "modelos": [
-    "principal",
-    "temperaturas"
-  ],
-  "ambiente": "simulacao"
-}

@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <WiFi.h>
-#include <WiFiUdp.h>
+#include "receptor_f1.h"
 #include <Adafruit_ILI9341.h>
 #include <DHTesp.h>
 #include "configuracao_tela.h"
@@ -19,14 +19,20 @@ InterfaceDashboard::PainelTeste painelTeste;
 #include "demonstracao_dashboard.h"
 #include "diagnostico_tft_lote.h"
 
-#if __has_include("configuracao_wifi.local.h")
+#ifdef G29_WEB
+#include "pacote_g29.h"
+#elif __has_include("configuracao_wifi.local.h")
 #include "configuracao_wifi.local.h"
 #else
 #include "configuracao_wifi.exemplo.h"
 #endif
 
 namespace Configuracao {
+#ifdef G29_WEB
+const uint16_t &PORTA_UDP = PerfisTeste::porta;
+#else
 constexpr uint16_t PORTA_UDP = RedePainel::PORTA_UDP;
+#endif
 constexpr uint32_t TEMPO_TENTATIVA_WIFI = 15000;
 constexpr uint32_t INTERVALO_TELA = 33;
 constexpr size_t TAMANHO_BUFFER = 1536;
@@ -60,7 +66,7 @@ uint32_t inicioTesteLeds = 0;
 bool pwmDisponivel = false;
 uint8_t brilhoAtual = ConfiguracaoLuminosidade::BRILHO_CLARO;
 uint32_t ultimaLeituraLuz = 0, ultimoAjusteBrilho = 0;
-WiFiUDP receptor;
+ReceptorF1 receptor;
 uint8_t pacoteRecebido[Configuracao::TAMANHO_BUFFER];
 bool haRedesConfiguradas = false, tentandoWiFi = false, udpAtivo = false;
 size_t proximaRede = 0;
@@ -232,7 +238,7 @@ void atualizarConexao(uint32_t agora) {
       if (udpAtivo) {
         ipAtivo = WiFi.localIP();
         Serial.printf("\nWi-Fi conectado: %s\n", WiFi.SSID().c_str());
-        Serial.printf("Destino no F1: IP %s, UDP %u, formato 2025.\n",
+        Serial.printf("Destino no F1: IP %s, UDP %u, telemetria F1.\n",
                       ipAtivo.toString().c_str(), Configuracao::PORTA_UDP);
       } else Serial.println("Falha ao abrir UDP; nova tentativa em 2 segundos.");
     }
@@ -271,24 +277,13 @@ void atualizarConexao(uint32_t agora) {
 void receberTelemetria(uint32_t agora) {
   if (!udpAtivo) return;
   for (uint8_t quantidade = 0; quantidade < 40; ++quantidade) {
-    const int tamanho = receptor.parsePacket();
-    if (tamanho <= 0) break;
+    IPAddress origem;
+    const int lidos = receptor.receber(pacoteRecebido, sizeof pacoteRecebido, origem);
+    if (lidos <= 0) break;
     ++pacotesRecebidos;
-    if (static_cast<size_t>(tamanho) > sizeof(pacoteRecebido)) {
-      receptor.flush();
-      ++pacotesDescartados;
-      continue;
-    }
-    const IPAddress origem = receptor.remoteIP();
-    const int lidos = receptor.read(pacoteRecebido, sizeof(pacoteRecebido));
-    receptor.flush();
-    if (lidos != tamanho) {
-      ++pacotesDescartados;
-      continue;
-    }
     if (lidos >= 2) formatoRecebido = F1::ler16(pacoteRecebido);
 #ifdef G29_PERFIS_TESTE
-    if (lidos < 3 || pacoteRecebido[2] != 25) {
+    if (lidos < 3 || (pacoteRecebido[2] != 25 && !(formatoRecebido == 2026 && pacoteRecebido[2] == 26))) {
       ++pacotesDescartados;
       continue;
     }
@@ -366,7 +361,7 @@ void atualizarTela(uint32_t agora) {
   if (conectado && redePainel.pronto()) {
     const auto ip = redePainel.destino();
     conexao.destino = InterfaceDashboard::formatarDestinoF1(
-        {ip[0], ip[1], ip[2], ip[3]}, redePainel.opcaoAtual()) + " | UDP 2025";
+        {ip[0], ip[1], ip[2], ip[3]}, redePainel.opcaoAtual()) + " | UDP " + String(Configuracao::PORTA_UDP);
   } else conexao.destino = conectado ? String("WiFi conectado | verificando IP do painel") :
                                       String("ESP32 e jogo na mesma rede | WiFi 2.4 GHz");
   const bool permitirDados = perfilCompativel && (demonstracao.ativa() || (conectado && udpAtivo));
@@ -413,7 +408,7 @@ void relatarDados(uint32_t agora) {
                 static_cast<unsigned long>(maiorTempoDesenhoUs), ESP.getFreeHeap());
   maiorTempoDesenhoUs = 0;
 #ifdef G29_PERFIS_TESTE
-  Serial.println("Perfis de teste | atalhos UDP 1 a 12 conforme tabela local");
+  Serial.println("Perfis | atalhos UDP 1 a 12 conforme tabela local");
 #else
   Serial.printf("Pagina: %s | Acao UDP 1 alterna as telas.\n", selecaoTela.atual().nome);
 #endif
@@ -516,6 +511,9 @@ void finalizarBateriaTft() {
 void setup() {
   iniciarIndicadores();
   Serial.begin(115200);
+#ifdef G29_WEB
+  painelTeste.selecao.configurar(PerfisTeste::carregar(PerfisTeste::pacote));
+#endif
   sensorAmbiente.setup(Configuracao::PINO_DHT22, DHTesp::DHT22);
   pinMode(Configuracao::PINO_DHT22, INPUT);
   ultimaLeituraAmbiente = millis();
@@ -539,11 +537,11 @@ void setup() {
   WiFi.setSleep(false);
   Serial.printf("\n=== %s ===\n", selecaoTela.atual().nome);
 #ifdef G29_PERFIS_TESTE
-  Serial.println("Deteccao F1 25: F1 moderna e F2. Selecao pela tabela de perfis.");
+  Serial.println("Deteccao F1 25: F1 25, F1 26 e F2. Selecao pela tabela de perfis.");
 #else
   Serial.println("Acao UDP 1: alternar Principal / Pneus e freios. Um toque, uma troca.");
 #endif
-  Serial.println("UDP 20777, formato 2025. Comandos: i = informacoes; r = reconectar; t = testar TFT a 1 MHz; d = ler LCD; v = relatorios continuos.");
+  Serial.println("Comandos: i = informacoes; r = reconectar; t = testar TFT a 1 MHz; d = ler LCD; v = relatorios continuos.");
   Serial.println("Monitor: relatorios continuos desativados. Digite t para testar a tela ou i para consultar os dados.");
   Serial.println("Bateria TFT: b = executar todos os testes; x = cancelar durante a bateria.");
   Serial.println("Rede: preferencia 192.168.8.80, alternativas .81 a .84, com verificacao ARP.");
@@ -566,7 +564,9 @@ void setup() {
   nuvem.iniciar();
   inicioTesteLeds = millis();
   demonstracao.aguardar(inicioTesteLeds);
+#ifndef G29_WEB
   Serial.println("DEMO automatica apos 10 s sem jogo; qualquer pacote F1 valido devolve prioridade aos dados reais.");
+#endif
   atualizarIndicadores(inicioTesteLeds);
 }
 
@@ -585,8 +585,13 @@ void loop() {
   atualizarLuminosidade(agora);
   nuvem.registrarAmostra(sensorLuz.valido(), sensorLuz.escuro(), brilhoAtual, agora);
   atualizarConexao(agora);
+#ifdef G29_WEB
+  PerfisTeste::atualizarOTA(udpAtivo);
+#endif
   receberTelemetria(agora);
+#ifndef G29_WEB
   atualizarDemonstracao(agora);
+#endif
   atualizarIndicadores(agora);
   atualizarAmbiente(agora);
   atualizarTela(agora);

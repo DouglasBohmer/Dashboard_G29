@@ -6,3 +6,6 @@
 include/configuracao_wifi.local.h
 include/configuracao_adafruit.local.h
 include/perfis_teste.local.h
+Docs/Configurador/node_modules/
+Docs/Configurador/firmware/
+Docs/Configurador/recursos/usb.js

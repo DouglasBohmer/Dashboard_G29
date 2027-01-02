@@ -9,6 +9,7 @@ constexpr uint16_t FORMATO = 2025;
 constexpr size_t TAMANHO_CABECALHO = 29;
 constexpr size_t TAMANHO_CARRO = 60;
 constexpr uint8_t QUANTIDADE_CARROS = 22;
+constexpr uint8_t MAX_CARROS = 24;
 constexpr size_t TAMANHO_TELEMETRIA = 1352;
 // Ordem dos vetores de rodas no protocolo da EA.
 enum Roda : uint8_t { TraseiraEsquerda, TraseiraDireita, DianteiraEsquerda, DianteiraDireita };
@@ -68,7 +69,8 @@ constexpr PacoteInterpretado interpretar(const uint8_t *pacote, size_t tamanho) 
   if (pacote == nullptr || tamanho < TAMANHO_CABECALHO) {
     return {Resultado::TamanhoInvalido, {}};
   }
-  if (ler16(pacote) != FORMATO) {
+  const bool pack = ler16(pacote) == 2026;
+  if (!pack && ler16(pacote) != FORMATO) {
     return {Resultado::FormatoIncompativel, {}};
   }
   if (pacote[6] > 15) {
@@ -80,15 +82,15 @@ constexpr PacoteInterpretado interpretar(const uint8_t *pacote, size_t tamanho) 
   if (pacote[5] != 1) {
     return {Resultado::VersaoIncompativel, {}};
   }
-  if (tamanho != TAMANHO_TELEMETRIA) {
+  if (tamanho != (pack ? 1448 : TAMANHO_TELEMETRIA)) {
     return {Resultado::TamanhoInvalido, {}};
   }
   const uint8_t indiceCarro = pacote[27];
-  if (indiceCarro >= QUANTIDADE_CARROS) {
+  if (indiceCarro >= (pack ? MAX_CARROS : QUANTIDADE_CARROS)) {
     return {Resultado::IndiceInvalido, {}};
   }
 
-  const uint8_t *carro = pacote + TAMANHO_CABECALHO + indiceCarro * TAMANHO_CARRO;
+  const uint8_t *carro = pacote + TAMANHO_CABECALHO + indiceCarro * (pack ? 59 : TAMANHO_CARRO);
   const int16_t marcha = carro[15] < 128 ? carro[15] : carro[15] - 256;
   if (marcha < -1 || marcha > 8 || carro[19] > 100 || carro[18] > 1) {
     return {Resultado::ValorInvalido, {}};

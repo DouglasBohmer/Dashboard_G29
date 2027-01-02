@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "esptool-js": "0.8.1",
+    "fflate": "0.8.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
